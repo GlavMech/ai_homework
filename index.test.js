@@ -1,50 +1,47 @@
+jest.mock('fs');
 const fs = require('fs');
 const { clearTodoItems } = require('./functions');
 
 describe('clearTodoItems', () => {
-  it('should clear the data in storage.json', () => {
-    // Mock the fs.writeFile function
-    fs.writeFile = jest.fn();
-
-    // Call the function
-    clearTodoItems();
-
-    // Check if fs.writeFile was called with the correct arguments
-    expect(fs.writeFile).toHaveBeenCalledWith(
-      './storage.json',
-      '[]',
-      'utf8',
-      expect.any(Function)
-    );
+  afterEach(() => {
+    jest.resetAllMocks();
+    if (console.log.mockRestore) console.log.mockRestore();
+    if (console.error && console.error.mockRestore) console.error.mockRestore();
   });
 
-  it('should log a message when data is cleared', () => {
-    // Mock the fs.writeFile function
-    fs.writeFile = jest.fn();
-
-    // Mock the console.log function
-    // console.log = jest.fn();
-
-    // Call the function
-    clearTodoItems();
-
-    // Check if console.log was called with the correct message
-    expect(console.log).toHaveBeenCalledWith('Data cleared from storage.json');
-  });
-
-  it('should handle errors when writing to storage.json', () => {
-    // Mock the fs.writeFile function
-    fs.writeFile = jest.fn((path, data, encoding, callback) => {
-      callback(new Error('Write error')); // Simulate write error
+  it('should clear the data in storage.json and log a message', (done) => {
+    fs.writeFile.mockImplementation((path, data, encoding, callback) => {
+      // имитируем успешную запись
+      callback(null);
     });
 
-    // Call the function
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+
     clearTodoItems();
 
-    // Check if the error is handled correctly
-    // You can customize this assertion based on your error handling logic
-    expect(fs.writeFile).toThrow('Write error');
+    process.nextTick(() => {
+      expect(fs.writeFile).toHaveBeenCalledWith('./storage.json', '[]', 'utf8', expect.any(Function));
+      expect(logSpy).toHaveBeenCalledWith('Data cleared from storage.json');
+      logSpy.mockRestore();
+      done();
+    });
+  });
+
+  it('should handle errors when writing to storage.json', (done) => {
+    const error = new Error('Write error');
+    fs.writeFile.mockImplementation((path, data, encoding, callback) => {
+      callback(error);
+    });
+
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    clearTodoItems();
+
+    process.nextTick(() => {
+      expect(fs.writeFile).toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalled(); // убедимся, что ошибка прошла в console.error
+      errorSpy.mockRestore();
+      done();
+    });
   });
 });
-
-// Add more tests for other functions if needed
